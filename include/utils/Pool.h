@@ -114,10 +114,13 @@ private:
    mutable std::map<time_point, std::move_only_function<void()>> delayed_events_{};
 
    struct Threads {
+      // `done_` and `dispatch_cv_` must outlive the thread start: the dispatcher is created
+      // inside the aggregate initializer below and reads both immediately, so they have to be
+      // constructed first (members are initialized in declaration order).
+      std::atomic<std::size_t>        done_{0};
       mutable std::condition_variable dispatch_cv_{};
       std::jthread                    dispatcher_{};
       std::array<std::jthread, SIZE>  workers_{};
-      std::atomic<std::size_t>        done_{0};
    };
 
    std::conditional_t<SIZE == 1, std::jthread, Threads> threads_{};
