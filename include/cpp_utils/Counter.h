@@ -154,8 +154,9 @@ template <
   class FUN               = decltype([]() consteval { /* Force template re-instantiation */ })>
 consteval auto
 TreeCounter() {
-   if constexpr (CounterHelper<BLOCK_INDEX, BlockIndex<TAG, BLOCK_INDEX>, true>::Exists(BLOCK_INDEX
-                 )) {
+   if constexpr (
+     CounterHelper<BLOCK_INDEX, BlockIndex<TAG, BLOCK_INDEX>, true>::Exists(BLOCK_INDEX)
+   ) {
       return TreeCounter<ID, TAG, BLOCK_SIZE, BLOCK_INDEX + 1>();
    } else {
       if constexpr (ID % BLOCK_SIZE == BLOCK_SIZE - 1) {

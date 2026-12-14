@@ -39,14 +39,16 @@ public:
         return self.value_;
      },
      void (*setter)(Member&, TYPE) =
-       [](Member& self, TYPE value) constexpr { self.value_ = std::move(value); }
+       [](Member& self, TYPE value) constexpr {
+          self.value_ = std::move(value);
+       }
    )
       : value_(std::move(value))
       , getter_(getter)
       , setter_(setter) {}
 
    explicit(false) operator TYPE const&() const { return this->value_; }
-   TYPE const& operator*() const { return this->value_; }
+   TYPE const&     operator*() const { return this->value_; }
 
    template <class SELF, class TYPE2>
       requires(VISIBILITY == Edit::PUBLIC)

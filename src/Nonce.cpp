@@ -36,8 +36,9 @@ Nonce(std::optional<std::size_t> seed) {
    } else {
       return std::format(
         "{:x}",
-        std::hash<std::string>{
-        }(std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()))
+        std::hash<std::string>{}(
+          std::to_string(std::chrono::steady_clock::now().time_since_epoch().count())
+        )
       );
    }
 }

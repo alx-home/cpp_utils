@@ -55,9 +55,10 @@ public:
             callback(details_);
          });
       } else {
-         return details_.MessageQueue::Ensure(
-           [this, callback = std::move(callback)] constexpr mutable { callback(details_); }
-         );
+         return details_.MessageQueue::Ensure([this,
+                                               callback = std::move(callback)] constexpr mutable {
+            callback(details_);
+         });
       }
    }
 
@@ -70,9 +71,10 @@ public:
             callback(details_);
          });
       } else {
-         return details_.MessageQueue::Ensure(
-           [this, callback = std::move(callback)] constexpr mutable { callback(details_); }
-         );
+         return details_.MessageQueue::Ensure([this,
+                                               callback = std::move(callback)] constexpr mutable {
+            callback(details_);
+         });
       }
    }
 
@@ -89,7 +91,9 @@ public:
    }
 
    void await_suspend(std::coroutine_handle<> h) const {
-      if (!details_.MessageQueue::Ensure([h] constexpr { h.resume(); })) {
+      if (!details_.MessageQueue::Ensure([h] constexpr {
+             h.resume();
+          })) {
          throw std::runtime_error("Failed to dispatch coroutine: MessageQueue is stopped");
       }
    }

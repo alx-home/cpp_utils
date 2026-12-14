@@ -63,7 +63,9 @@ public:
         [this, func = std::forward<FUN>(func)](std::optional<time_point> delay) mutable constexpr {
            if constexpr (std::is_same_v<std::function<void()>, std::decay_t<FUN>>) {
               return DispatchImpl(
-                std::move_only_function<void()>{[func = std::move(func)]() mutable { func(); }},
+                std::move_only_function<void()>{[func = std::move(func)]() mutable {
+                   func();
+                }},
                 std::move(delay)
               );
            } else {
