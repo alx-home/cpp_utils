@@ -14,8 +14,14 @@ The alx-home repositories share one set of versioned git hooks hosted in this di
   - in a repository with its own `.gitmodules` (the main project), the submodule checkouts drive
     the pins of `cmake/dependencies.cmake` / `CMakeLists.txt` / `cmake/webview.cmake`;
   - inside a submodule checkout, the sibling checkouts listed by the superproject drive only the
-    pins that reference them (for example JSProCpp's `*_GIT_TAG` cache variables or JSProNet's
-    `JSProCpp` pin). Rewritten files are staged automatically.
+    pins that reference them:
+    - `json` and `windows`: `build_tools` and `cpp_utils` (`cmake/dependencies.cmake`);
+    - `build_tools`: `ts-utils` (`cmake/dependencies.cmake`, fetched by `ts_app()` when missing);
+    - `webview`: `cpp_utils`, `json` and `JSProCpp` (`cmake/webview.cmake`);
+    - `JSProCpp`: `build_tools` and `cpp_utils` (`*_GIT_TAG` cache variables);
+    - `JSProNet`: `JSProCpp`;
+    - `ts-utils` and `cpp_utils` have no local submodule dependencies (nothing to update).
+    Rewritten files are staged automatically.
   - bypass one commit with `git commit --no-verify`, or set `SKIP_PIN_SYNC=1`.
   - `node scripts/sync-pins.mjs --check` reports drift without writing (exit code 1 when out of
     sync); `--file <path>` restricts the run to one pin file.
