@@ -1,0 +1,58 @@
+#!/bin/sh
+#
+# Shared alx-home pre-commit hook. Lives in cpp_utils and is used by the repositories that import
+# it through `scripts/install-git-hooks.mjs`.
+#
+# Keeps FetchContent pins aligned with the local dependency checkouts: for a repository with
+# submodules it reads the submodule checkouts from `.gitmodules`; when run inside a submodule it
+# reads the sibling checkouts from the superproject and only refreshes the pins that reference
+# them. Any pin file the sync rewrites is staged so a commit cannot record a dependency bump
+# without the matching pin.
+#
+# Bypass a single commit with `git commit --no-verify`, or disable this check with
+# `SKIP_PIN_SYNC=1`.
+
+set -u
+
+if [ "${SKIP_PIN_SYNC:-0}" = "1" ]; then
+   exit 0
+fi
+
+root=$(git rev-parse --show-toplevel) || exit 0
+cd "$root" || exit 0
+
+case "$0" in
+   /*) hook=$0 ;;
+   *) hook="$(pwd)/$0" ;;
+esac
+
+hooks_dir=$(CDPATH= cd -- "$(dirname -- "$hook")" 2>/dev/null && pwd) || exit 0
+sync_script=$(CDPATH= cd -- "$hooks_dir/.." 2>/dev/null && pwd)/scripts/sync-pins.mjs
+[ -f "$sync_script" ] || exit 0
+
+if ! command -v node >/dev/null 2>&1; then
+   echo "pre-commit: node not found, skipping the pin sync" >&2
+   exit 0
+fi
+
+changed=""
+for pin_file in cmake/dependencies.cmake CMakeLists.txt cmake/webview.cmake; do
+   [ -f "$pin_file" ] || continue
+   before=$(git hash-object "$pin_file" 2>/dev/null || echo none)
+
+   # The script rewrites files in place; an unstable checkout (submodule not initialised) must not
+   # block the commit, the CI check reports it instead.
+   node "$sync_script" --file "$pin_file" >/dev/null 2>&1 || true
+
+   after=$(git hash-object "$pin_file" 2>/dev/null || echo none)
+   if [ "$before" != "$after" ]; then
+      changed="$changed $pin_file"
+   fi
+done
+
+for pin_file in $changed; do
+   git add -- "$pin_file"
+   echo "pre-commit: updated pins in $pin_file" >&2
+done
+
+exit 0

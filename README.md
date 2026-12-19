@@ -4,3 +4,35 @@
 # cpp_utils
 
 C++ Utilities
+
+## Shared git hooks
+
+The alx-home repositories share one set of versioned git hooks hosted in this directory:
+
+- `.githooks/pre-commit`: runs `scripts/sync-pins.mjs` to keep `FetchContent` `GIT_TAG` pins in
+  sync with the local dependency checkouts:
+  - in a repository with its own `.gitmodules` (the main project), the submodule checkouts drive
+    the pins of `cmake/dependencies.cmake` / `CMakeLists.txt` / `cmake/webview.cmake`;
+  - inside a submodule checkout, the sibling checkouts listed by the superproject drive only the
+    pins that reference them (for example JSProCpp's `*_GIT_TAG` cache variables or JSProNet's
+    `JSProCpp` pin). Rewritten files are staged automatically.
+  - bypass one commit with `git commit --no-verify`, or set `SKIP_PIN_SYNC=1`.
+  - `node scripts/sync-pins.mjs --check` reports drift without writing (exit code 1 when out of
+    sync); `--file <path>` restricts the run to one pin file.
+- `.githooks/post-checkout`, `post-commit`, `post-merge`: Git LFS hooks, kept alongside so using
+  `core.hooksPath` does not disable Git LFS.
+
+The hooks are never copied into consumers: `scripts/install-git-hooks.mjs` points their local
+`core.hooksPath` at this directory with a relative path.
+
+```sh
+node scripts/install-git-hooks.mjs                  # current repository
+node scripts/install-git-hooks.mjs --recursive      # repository and its submodules
+node scripts/install-git-hooks.mjs --repo <path>    # another checkout importing cpp_utils
+```
+
+In the main `msfs2024-vfrnav-efb` repository, `npm install` (`prepare`) or `npm run hooks:install`
+runs `scripts/install-git-hooks.mjs`, which forwards to this installer with `--recursive`: the
+main repository and every submodule checkout get the shared hooks (the main project points at
+`submodules/cpp_utils/.githooks`, submodules at `../cpp_utils/.githooks`, cpp_utils at
+`.githooks`). Run the same command again after adding a submodule.
