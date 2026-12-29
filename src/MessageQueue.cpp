@@ -27,7 +27,7 @@ SOFTWARE.
 template <bool THROWS>
 std::thread::id
 MessageQueue<THROWS>::ThreadId() const {
-   return Pool<THROWS, 1>::ThreadIds()[0];
+   return Pool<THROWS, 1>::ThreadIds().front();
 }
 
 template <bool THROWS>

@@ -25,6 +25,7 @@ SOFTWARE.
 #pragma once
 
 #include "Concepts.h"
+#include <memory>
 #include <type_traits>
 
 template <alx::utils::_function FUNC>
@@ -33,12 +34,21 @@ struct ScopeExit;
 template <alx::utils::_function FUNC>
    requires(std::is_reference_v<FUNC>)
 struct ScopeExit<FUNC> {
-   FUNC const& do_;
+   FUNC* do_;
 
    explicit constexpr ScopeExit(FUNC const& do_)
-      : do_(do_) {}
+      : do_(
+          const_cast<FUNC*>(  // NOLINT(cppcoreguidelines-pro-type-const-cast)
+            std::addressof(do_)
+          )
+        ) {}
 
-   constexpr ~ScopeExit() { do_(); }
+   constexpr ~ScopeExit() { (*do_)(); }
+
+   ScopeExit(ScopeExit const&)            = delete;
+   ScopeExit& operator=(ScopeExit const&) = delete;
+   ScopeExit(ScopeExit&&)                 = delete;
+   ScopeExit& operator=(ScopeExit&&)      = delete;
 };
 
 template <alx::utils::_function FUNC>
@@ -50,6 +60,11 @@ struct ScopeExit<FUNC> {
       : do_(std::move(do_)) {}
 
    constexpr ~ScopeExit() { do_(); }
+
+   ScopeExit(ScopeExit const&)            = delete;
+   ScopeExit& operator=(ScopeExit const&) = delete;
+   ScopeExit(ScopeExit&&)                 = delete;
+   ScopeExit& operator=(ScopeExit&&)      = delete;
 };
 
 template <alx::utils::_function FUNC>

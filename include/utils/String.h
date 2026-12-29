@@ -57,6 +57,7 @@ namespace utils {
 
 template <size_t SIZE>
 struct String {
+   // NOLINTNEXTLINE(cppcoreguidelines-avoid-c-arrays,modernize-avoid-c-arrays)
    consteval explicit(false) String(const char (&str)[SIZE]);
    consteval explicit(false) String(std::array<char, SIZE>);
 

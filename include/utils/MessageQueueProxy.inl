@@ -46,7 +46,11 @@ public:
    template <class... ARGS>
    Proxy(ARGS&&... args)
       : details_(std::forward<ARGS>(args)...) {}
-   ~Proxy() = default;
+   ~Proxy()                       = default;
+   Proxy(Proxy const&)            = delete;
+   Proxy& operator=(Proxy const&) = delete;
+   Proxy(Proxy&&)                 = delete;
+   Proxy& operator=(Proxy&&)      = delete;
 
    [[nodiscard]] auto operator()(std::function<void(OBJECT_PUBLIC&)>&& callback) noexcept {
       using Return = decltype(details_.MessageQueue::Ensure([] constexpr {}));
@@ -86,7 +90,7 @@ public:
       requires(!std::is_void_v<T>)
    WPromise<T> operator()(std::move_only_function<T(OBJECT_PUBLIC&)>&& callback);
 
-   bool await_ready() const {
+   [[nodiscard]] bool await_ready() const {
       return std::this_thread::get_id() == details_.MessageQueue::ThreadId();
    }
 

@@ -41,7 +41,9 @@ public:
       : std::runtime_error(std::string("Pool '") + std::string{name} + "' is stopped!") {}
 };
 
-template <bool THROWS = false, std::size_t SIZE = 10>
+inline constexpr std::size_t DEFAULT_POOL_SIZE = 10;
+
+template <bool THROWS = false, std::size_t SIZE = DEFAULT_POOL_SIZE>
 class Pool {
 public:
    using time_point = std::chrono::steady_clock::time_point;
@@ -49,6 +51,10 @@ public:
 
    explicit Pool(std::string_view thread_name);
    virtual ~Pool();
+   Pool(Pool const&)            = delete;
+   Pool& operator=(Pool const&) = delete;
+   Pool(Pool&&)                 = delete;
+   Pool& operator=(Pool&&)      = delete;
 
    std::string_view GetName() const noexcept { return name_; }
 
@@ -84,7 +90,7 @@ public:
       }
    }
 
-   std::array<std::thread::id, SIZE> ThreadIds() const;
+   [[nodiscard]] std::array<std::thread::id, SIZE> ThreadIds() const;
 
    void Stop();
 

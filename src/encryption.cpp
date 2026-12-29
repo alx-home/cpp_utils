@@ -24,11 +24,36 @@ SOFTWARE.
 #ifdef _WIN32
 #   include "cpp_utils/encryption.h"
 
+#   include <cstring>
 #   include <string>
 #   include <wincrypt.h>
 #   include <windows.h>
 
 namespace cpp_utils {
+namespace {
+
+DATA_BLOB
+ToStringBlob(std::string& storage, std::string_view data) {
+   storage.assign(data);
+   return DATA_BLOB{
+     .cbData = static_cast<DWORD>(storage.size()),
+     .pbData = reinterpret_cast<BYTE*>(  // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+       storage.data()
+     ),
+   };
+}
+
+std::string
+FromLocalBlob(DATA_BLOB const& blob) {
+   std::string output(blob.cbData, '\0');
+   if (blob.cbData > 0) {
+      std::memcpy(output.data(), blob.pbData, blob.cbData);
+   }
+   LocalFree(blob.pbData);
+   return output;
+}
+
+}  // namespace
 
 /**
  * @brief Encrypts a string using Windows CryptoAPI with optional password
@@ -45,23 +70,23 @@ namespace cpp_utils {
  */
 std::pair<bool, std::string>
 Encrypt(std::string_view input, std::string_view password) {
-   DATA_BLOB in_blob;
-   in_blob.pbData          = (BYTE*)input.data();
-   in_blob.cbData          = static_cast<DWORD>(input.size());
-   DATA_BLOB  out_blob     = {};
-   DATA_BLOB  entropy_blob = {};
-   DATA_BLOB* entropy_ptr  = nullptr;
+   std::string input_copy{};
+   DATA_BLOB   in_blob = ToStringBlob(input_copy, input);
+   DATA_BLOB   out_blob{};
+   std::string password_copy{};
+   DATA_BLOB   entropy_blob{};
+   DATA_BLOB*  entropy_ptr{nullptr};
+
    if (!password.empty()) {
-      entropy_blob.pbData = (BYTE*)password.data();
-      entropy_blob.cbData = static_cast<DWORD>(password.size());
-      entropy_ptr         = &entropy_blob;
+      entropy_blob = ToStringBlob(password_copy, password);
+      entropy_ptr  = &entropy_blob;
    }
+
    if (!CryptProtectData(&in_blob, L"frt_cookie", entropy_ptr, nullptr, nullptr, 0, &out_blob)) {
       return {false, {}};
    }
-   std::string output(reinterpret_cast<char*>(out_blob.pbData), out_blob.cbData);
-   LocalFree(out_blob.pbData);
-   return {true, output};
+
+   return {true, FromLocalBlob(out_blob)};
 }
 
 /**
@@ -79,23 +104,23 @@ Encrypt(std::string_view input, std::string_view password) {
  */
 std::pair<bool, std::string>
 Decrypt(std::string_view input, std::string_view password) {
-   DATA_BLOB in_blob;
-   in_blob.pbData          = (BYTE*)input.data();
-   in_blob.cbData          = static_cast<DWORD>(input.size());
-   DATA_BLOB  out_blob     = {};
-   DATA_BLOB  entropy_blob = {};
-   DATA_BLOB* entropy_ptr  = nullptr;
+   std::string input_copy{};
+   DATA_BLOB   in_blob = ToStringBlob(input_copy, input);
+   DATA_BLOB   out_blob{};
+   std::string password_copy{};
+   DATA_BLOB   entropy_blob{};
+   DATA_BLOB*  entropy_ptr{nullptr};
+
    if (!password.empty()) {
-      entropy_blob.pbData = (BYTE*)password.data();
-      entropy_blob.cbData = static_cast<DWORD>(password.size());
-      entropy_ptr         = &entropy_blob;
+      entropy_blob = ToStringBlob(password_copy, password);
+      entropy_ptr  = &entropy_blob;
    }
+
    if (!CryptUnprotectData(&in_blob, nullptr, entropy_ptr, nullptr, nullptr, 0, &out_blob)) {
       return {false, {}};
    }
-   std::string output(reinterpret_cast<char*>(out_blob.pbData), out_blob.cbData);
-   LocalFree(out_blob.pbData);
-   return {true, output};
+
+   return {true, FromLocalBlob(out_blob)};
 }
 
 }  // namespace cpp_utils

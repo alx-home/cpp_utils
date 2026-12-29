@@ -47,6 +47,7 @@ SOFTWARE.
  *       such as for static registration, metaprogramming, or type-safe counters.
  */
 namespace cpp_utils {
+inline constexpr std::size_t DEFAULT_TREE_COUNTER_BLOCK_SIZE = 100;
 /**
  * @brief Helper struct template for compile-time counter implementation.
  *
@@ -149,7 +150,7 @@ struct BlockValue;
 template <
   std::size_t ID          = 0,
   typename TAG            = void,
-  std::size_t BLOCK_SIZE  = 100,
+  std::size_t BLOCK_SIZE  = DEFAULT_TREE_COUNTER_BLOCK_SIZE,
   std::size_t BLOCK_INDEX = 0,
   class FUN               = decltype([]() consteval { /* Force template re-instantiation */ })>
 consteval auto
@@ -177,14 +178,16 @@ static_assert(
   ([]() consteval {
      struct CounterTagAssert;
 
-     auto a = TreeCounter<0, CounterTagAssert, 4>();
-     auto b = TreeCounter<0, CounterTagAssert, 4>();
-     auto c = TreeCounter<0, CounterTagAssert, 4>();
-     auto d = TreeCounter<0, CounterTagAssert, 4>();
-     auto e = TreeCounter<0, CounterTagAssert, 4>();
-     auto f = TreeCounter<0, CounterTagAssert, 4>();
+     constexpr std::size_t BLOCK_SIZE{4};
 
-     return a == 0 && b == 1 && c == 2 && d == 3 && e == 4 && f == 5;
+     auto a = TreeCounter<0, CounterTagAssert, BLOCK_SIZE>();
+     auto b = TreeCounter<0, CounterTagAssert, BLOCK_SIZE>();
+     auto c = TreeCounter<0, CounterTagAssert, BLOCK_SIZE>();
+     auto d = TreeCounter<0, CounterTagAssert, BLOCK_SIZE>();
+     auto e = TreeCounter<0, CounterTagAssert, BLOCK_SIZE>();
+     auto f = TreeCounter<0, CounterTagAssert, BLOCK_SIZE>();
+
+     return a == 0 && b == 1 && c == 2 && d == 3 && e == 4 && f == BLOCK_SIZE + 1;
   })(),
   "Multiple calls to Counter should yield different values"
 );

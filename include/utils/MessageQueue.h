@@ -32,23 +32,30 @@ template <bool THROWS = false>
 class MessageQueue : public Pool<THROWS, 1> {
 public:
    using Pool<THROWS, 1>::Pool;
-   ~MessageQueue() override = default;
+   ~MessageQueue() override                     = default;
+   MessageQueue(MessageQueue const&)            = delete;
+   MessageQueue& operator=(MessageQueue const&) = delete;
+   MessageQueue(MessageQueue&&)                 = delete;
+   MessageQueue& operator=(MessageQueue&&)      = delete;
 
    using Pool<THROWS, 1>::Dispatch;
    using Pool<THROWS, 1>::Stop;
 
-   std::thread::id ThreadId() const;
+   [[nodiscard]] std::thread::id ThreadId() const;
 
    template <class FUN>
    [[nodiscard]] std::
      conditional_t<THROWS, void, std::pair<bool, std::optional<std::move_only_function<void()>>>>
      Ensure(FUN&& func) const noexcept(!THROWS) {
-      if constexpr (std::is_same_v<std::function<void()>, std::decay_t<FUN>>) {
-         return EnsureImpl(std::move_only_function<void()>{[func = std::move(func)]() mutable {
-            func();
-         }});
+      using FUNCTION = std::decay_t<FUN>;
+      if constexpr (std::is_same_v<std::function<void()>, FUNCTION>) {
+         return EnsureImpl(
+           std::move_only_function<void()>{[callable = std::forward<FUN>(func)]() mutable {
+              callable();
+           }}
+         );
       } else {
-         return EnsureImpl(std::move(func));
+         return EnsureImpl(std::move_only_function<void()>(std::forward<FUN>(func)));
       }
    }
 

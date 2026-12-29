@@ -50,12 +50,12 @@ public:
    explicit(false) operator TYPE const&() const { return this->value_; }
    TYPE const&     operator*() const { return this->value_; }
 
-   template <class SELF, class TYPE2>
+   template <class TYPE2>
       requires(VISIBILITY == Edit::PUBLIC)
-   Member<PARENT, TYPE, VISIBILITY>& operator=(this SELF&& self, TYPE2&& elem) {
-      self.value_ = std::forward<TYPE2>(elem);
+   Member& operator=(TYPE2&& elem) {
+      value_ = std::forward<TYPE2>(elem);
 
-      return self;
+      return *this;
    }
 
    template <class...>
@@ -77,12 +77,12 @@ public:
    }
 
 protected:
-   template <class SELF, class TYPE2>
+   template <class TYPE2>
       requires(VISIBILITY == Edit::PROTECTED)
-   Member<PARENT, TYPE, VISIBILITY>& operator=(this SELF&& self, TYPE2&& elem) {
-      self.value_ = std::forward<TYPE2>(elem);
+   Member& operator=(TYPE2&& elem) {
+      value_ = std::forward<TYPE2>(elem);
 
-      return self;
+      return *this;
    }
 
    template <class...>
@@ -104,12 +104,12 @@ protected:
    }
 
 private:
-   template <class SELF, class TYPE2>
+   template <class TYPE2>
       requires(VISIBILITY == Edit::PRIVATE)
-   Member<PARENT, TYPE, VISIBILITY>& operator=(this SELF&& self, TYPE2&& elem) {
-      self.value_ = std::forward<TYPE2>(elem);
+   Member& operator=(TYPE2&& elem) {
+      value_ = std::forward<TYPE2>(elem);
 
-      return self;
+      return *this;
    }
 
    template <class...>

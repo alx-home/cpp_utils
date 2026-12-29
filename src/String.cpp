@@ -27,32 +27,32 @@ SOFTWARE.
 #ifdef _WIN32
 std::stringstream
 operator""_ss(char const* str, unsigned long long size) {
-   return std::stringstream{{str, str + size}};
+   return std::stringstream{{str, static_cast<std::size_t>(size)}};
 }
 
 std::string_view
 operator""_sv(char const* str, unsigned long long size) {
-   return std::string_view{str, str + size};
+   return std::string_view{str, static_cast<std::size_t>(size)};
 }
 
 std::string
 operator""_str(char const* str, unsigned long long size) {
-   return std::string{str, str + size};
+   return std::string{str, static_cast<std::size_t>(size)};
 }
 #else
 std::stringstream
 operator""_ss(char const* str, unsigned long size) {
-   return std::stringstream{{str, str + size}};
+   return std::stringstream{{str, static_cast<std::size_t>(size)}};
 }
 
 std::string_view
 operator""_sv(char const* str, unsigned long size) {
-   return std::string_view{str, str + size};
+   return std::string_view{str, static_cast<std::size_t>(size)};
 }
 
 std::string
 operator""_str(char const* str, unsigned long size) {
-   return std::string{str, str + size};
+   return std::string{str, static_cast<std::size_t>(size)};
 }
 #endif
 
@@ -74,7 +74,9 @@ WidenString(std::string_view input) {
    auto  required_length = MultiByteToWideChar(cp, flags, input_c, input_length, nullptr, 0);
    if (required_length > 0) {
       std::wstring output(static_cast<std::size_t>(required_length), L'\0');
-      if (MultiByteToWideChar(cp, flags, input_c, input_length, &output[0], required_length) > 0) {
+      if (
+        MultiByteToWideChar(cp, flags, input_c, input_length, output.data(), required_length) > 0
+      ) {
          return output;
       }
    }
@@ -101,7 +103,7 @@ NarrowString(std::wstring_view input) {
       std::string output(static_cast<std::size_t>(required_length), '\0');
       if (
         WideCharToMultiByte(
-          cp, flags, input_c, input_length, &output[0], required_length, nullptr, nullptr
+          cp, flags, input_c, input_length, output.data(), required_length, nullptr, nullptr
         )
         > 0
       ) {

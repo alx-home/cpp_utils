@@ -29,7 +29,9 @@ SOFTWARE.
 
 #   include "uuid.h"
 
+#   include <array>
 #   include <cstddef>
+#   include <cstdint>
 #   include <iostream>
 #   include <source_location>
 #   include <string>
@@ -37,6 +39,22 @@ SOFTWARE.
 #   include <vector>
 
 namespace cpp_utils {
+namespace detail {
+
+inline constexpr unsigned long long FNV1A_OFFSET_BASIS{0xcbf29ce484222325ULL};
+inline constexpr unsigned long long FNV1A_PRIME{0x100000001b3ULL};
+inline constexpr unsigned long long FNV1A_MIX_FACTOR{0xff51afd7ed558ccdULL};
+inline constexpr std::size_t        FNV1A_MIX_SHIFT{32};
+inline constexpr std::size_t        FNV1A_MIX_SECOND_SHIFT{33};
+inline constexpr std::size_t        BITS_PER_BYTE{8};
+inline constexpr std::size_t        BYTE_MASK{0xFF};
+
+constexpr std::uint8_t
+LowByte(std::size_t value, std::size_t index) {
+   return static_cast<std::uint8_t>((value >> (index * BITS_PER_BYTE)) & BYTE_MASK);
+}
+
+}  // namespace detail
 
 /**
  * @brief Concatenates two std::array objects into a single std::array at
@@ -60,11 +78,11 @@ Concat(std::array<T, N1> const& a, std::array<T, N2> const& b) {
    std::array<T, N1 + N2> out{};
 
    for (std::size_t i = 0; i < N1; ++i) {
-      out[i] = a[i];
+      out.at(i) = a.at(i);
    }
 
    for (std::size_t i = 0; i < N2; ++i) {
-      out[N1 + i] = b[i];
+      out.at(N1 + i) = b.at(i);
    }
 
    return out;
@@ -86,10 +104,10 @@ Concat(std::array<T, N1> const& a, std::array<T, N2> const& b) {
 consteval std::size_t
 Hash(std::size_t h, std::uint8_t v) {
    h ^= v;
-   h *= 0x100000001b3ULL;
-   h ^= (h >> 32);
-   h *= 0xff51afd7ed558ccdULL;
-   h ^= (h >> 33);
+   h *= detail::FNV1A_PRIME;
+   h ^= (h >> detail::FNV1A_MIX_SHIFT);
+   h *= detail::FNV1A_MIX_FACTOR;
+   h ^= (h >> detail::FNV1A_MIX_SECOND_SHIFT);
 
    return h;
 }
@@ -114,46 +132,51 @@ struct UniqueIdTag;
 template <std::size_t SIZE = 1>
 consteval auto
 UniqueId(std::source_location const& source = std::source_location::current()) {
-   std::array<char, sizeof(PROJECT_BUILD_UUID)> time{PROJECT_BUILD_UUID};
-   std::array<char, sizeof(std::size_t) * SIZE> result{};
+   constexpr std::size_t               UUID_SIZE{sizeof(PROJECT_BUILD_UUID)};
+   constexpr std::size_t               HASH_BYTES{sizeof(std::size_t)};
+   std::array<char, UUID_SIZE>         time{PROJECT_BUILD_UUID};
+   std::array<char, HASH_BYTES * SIZE> result{};
 
    auto const filename = source.file_name();
 
-   std::size_t hash = 0xcbf29ce484222325ULL;
+   std::size_t hash = detail::FNV1A_OFFSET_BASIS;
 
    for (std::size_t i = 0; i + 1 < time.size(); ++i) {
-      hash = Hash(hash, static_cast<std::uint8_t>(time[i]));
+      hash = Hash(hash, static_cast<std::uint8_t>(time.at(i)));
    }
 
    for (std::size_t i = 0; i < sizeof(source.line()); ++i) {
-      hash = Hash(hash, static_cast<std::uint8_t>((source.line() >> (i * 8)) & 0xFF));
+      hash = Hash(hash, detail::LowByte(source.line(), i));
    }
    for (std::size_t i = 0; i < sizeof(source.column()); ++i) {
-      hash = Hash(hash, static_cast<std::uint8_t>((source.column() >> (i * 8)) & 0xFF));
+      hash = Hash(hash, detail::LowByte(source.column(), i));
    }
 
+   std::string_view const filename_view{filename};
    for (std::size_t j = 0; j < SIZE; ++j) {
-      for (std::size_t i = 0; filename[i] != '\0'; ++i) {
-         hash = Hash(hash, static_cast<std::uint8_t>(filename[i]));
+      for (char const character : filename_view) {
+         hash = Hash(hash, static_cast<std::uint8_t>(character));
       }
 
-      for (std::size_t i = 0; i < sizeof(std::size_t); ++i) {
-         result[j * sizeof(std::size_t) + i] = static_cast<char>((hash >> (i * 8)) & 0xFF);
+      for (std::size_t i = 0; i < HASH_BYTES; ++i) {
+         result.at(j * HASH_BYTES + i) = static_cast<char>(detail::LowByte(hash, i));
       }
    }
 
    return result;
 }
 
-static_assert(sizeof(UniqueId()) == 8, "UniqueId should be 8 bytes long");
-static_assert(sizeof(UniqueId<2>()) == 16, "UniqueId should be 16 bytes long");
+inline constexpr std::size_t UNIQUE_ID_SIZE{8};
+inline constexpr std::size_t UNIQUE_ID_DOUBLE_SIZE{16};
+static_assert(sizeof(UniqueId()) == UNIQUE_ID_SIZE, "UniqueId should be 8 bytes long");
+static_assert(sizeof(UniqueId<2>()) == UNIQUE_ID_DOUBLE_SIZE, "UniqueId should be 16 bytes long");
 static_assert(
   []() consteval {
      auto id1 = UniqueId();
      auto id2 = UniqueId();
 
      for (std::size_t i = 0; i < id1.size(); ++i) {
-        if (id1[i] != id2[i]) {
+        if (id1.at(i) != id2.at(i)) {
            return true;
         }
      }
@@ -181,7 +204,10 @@ std::string
 DeobfuscateString(std::string_view obfuscated) {
    std::string result{obfuscated};
    for (std::size_t i = 0; i < result.size(); ++i) {
-      result[i] = result[i] ^ KEY.value_[i % KEY.value_.size()];
+      result.at(i) = static_cast<char>(
+        static_cast<unsigned char>(result.at(i))
+        ^ static_cast<unsigned char>(KEY.value_.at(i % KEY.value_.size()))
+      );
    }
    return result;
 }
@@ -206,7 +232,10 @@ DeobfuscateString(std::vector<char> const& obfuscated) {
    result.resize(obfuscated.size());
    std::cout << KEY.value_.size() << std::endl;
    for (std::size_t i = 0; i < result.size(); ++i) {
-      result[i] = obfuscated[i] ^ KEY.value_[i % KEY.value_.size()];
+      result.at(i) = static_cast<char>(
+        static_cast<unsigned char>(obfuscated.at(i))
+        ^ static_cast<unsigned char>(KEY.value_.at(i % KEY.value_.size()))
+      );
    }
    return result;
 }
@@ -224,12 +253,18 @@ DeobfuscateString(std::vector<char> const& obfuscated) {
  * @return      The obfuscated string.
  */
 template <utils::String KEY, utils::String VALUE>
-std::string_view static constexpr ObfuscateString() {
-   static constexpr auto                N = VALUE.value_.size();
+std::string_view
+ObfuscateString() {
+   static constexpr auto N = VALUE.value_.size();
+   // The project naming convention allows the `s__` static prefix in the root `.clang-tidy`.
+   // NOLINTNEXTLINE(bugprone-reserved-identifier,cert-dcl37-c,cert-dcl51-cpp)
    static constinit std::array<char, N> s__result{([]() constexpr {
       std::array<char, N> result{};
       for (std::size_t i = 0; i < N; ++i) {
-         result[i] = VALUE.value_[i] ^ KEY.value_[i % KEY.value_.size()];
+         result.at(i) = static_cast<char>(
+           static_cast<unsigned char>(VALUE.value_.at(i))
+           ^ static_cast<unsigned char>(KEY.value_.at(i % KEY.value_.size()))
+         );
       }
       return result;
    })()};
