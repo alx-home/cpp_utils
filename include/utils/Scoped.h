@@ -25,6 +25,7 @@ SOFTWARE.
 #pragma once
 
 #include "Concepts.h"
+#include <exception>
 #include <memory>
 #include <type_traits>
 
@@ -43,7 +44,13 @@ struct ScopeExit<FUNC> {
           )
         ) {}
 
-   constexpr ~ScopeExit() { (*do_)(); }
+   constexpr ~ScopeExit() noexcept {
+      try {
+         (*do_)();
+      } catch (...) {
+         std::terminate();
+      }
+   }
 
    ScopeExit(ScopeExit const&)            = delete;
    ScopeExit& operator=(ScopeExit const&) = delete;
@@ -59,7 +66,13 @@ struct ScopeExit<FUNC> {
    constexpr explicit ScopeExit(FUNC do_)
       : do_(std::move(do_)) {}
 
-   constexpr ~ScopeExit() { do_(); }
+   constexpr ~ScopeExit() noexcept {
+      try {
+         do_();
+      } catch (...) {
+         std::terminate();
+      }
+   }
 
    ScopeExit(ScopeExit const&)            = delete;
    ScopeExit& operator=(ScopeExit const&) = delete;
