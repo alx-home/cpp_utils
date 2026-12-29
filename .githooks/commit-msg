@@ -1,0 +1,7 @@
+#!/bin/sh
+# Automatically remove Co-Authored-By trailers (e.g., Copilot) from commit messages
+
+COMMIT_MSG_FILE="$1"
+
+# Strip any line starting with Co-authored-by (case-insensitive) and clean trailing blank lines
+sed -i -E '/^[[:space:]]*[Cc][Oo]-[Aa][Uu][Tt][Hh][Oo][Rr][Ee][Dd]-[Bb][Yy]:.*[Cc][Oo][Pp][Ii][Ll][Oo][Tt]/d' "$COMMIT_MSG_FILE"
